@@ -35,6 +35,7 @@ class Session:
                 {
                     "role": message.role,
                     "content": message.content,
+                    "tool_call_id": message.tool_call_id,
                     "tool_calls": [
                         {
                             "id": tool_call.id,
@@ -76,6 +77,7 @@ class Session:
                     role=message_data["role"],
                     content=message_data["content"],
                     tool_calls=tool_calls,
+                    tool_call_id=message_data.get("tool_call_id"),
                 )
             )
 

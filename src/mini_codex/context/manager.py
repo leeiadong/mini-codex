@@ -16,6 +16,10 @@ class ContextBudget:
     system_tokens: int
     message_tokens: int
 
+@dataclass(frozen=True)
+class PreparedContext:
+    messages: list[Message]
+    summary: ContextSummary | None = None
 
 class ContextManager:
     def __init__(
@@ -49,9 +53,12 @@ class ContextManager:
         tools: list[dict[str, Any]] | None = None,
         system_prompt: str | None = None,
         previous_summary: ContextSummary | None = None,
-    ) -> list[Message]:
+    ) -> PreparedContext:
         if not messages:
-            return []
+            return PreparedContext(
+                messages=[],
+                summary=previous_summary,
+            )
 
         budget = self.calculate_budget(
             tools=tools,
@@ -62,7 +69,10 @@ class ContextManager:
 
         # The history already fits: do not call the summarization model.
         if message_tokens <= budget.message_tokens:
-            return messages
+            return PreparedContext(
+                messages=messages,
+                summary=previous_summary,
+            )
 
         if self.summarizer is None:
             raise ValueError(
@@ -105,9 +115,14 @@ class ContextManager:
                 "Context summary exceeds the available message budget"
             )
 
-        return self.pruner.prune(
+        pruned_messages = self.pruner.prune(
             prepared,
             max_tokens=budget.message_tokens,
+        )
+
+        return PreparedContext(
+            messages=pruned_messages,
+            summary=summary,
         )
 
     def calculate_budget(

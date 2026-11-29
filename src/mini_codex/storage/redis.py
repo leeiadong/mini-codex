@@ -9,11 +9,15 @@ class RedisStorage:
         db: int = 0,
         ttl: int | None = 86400,
         key_prefix: str = "mini_codex:session",
+        client=None,
     ):
         if ttl is not None and ttl <= 0:
             raise ValueError("ttl must be greater than 0")
 
-        self.client = redis.Redis(
+        if not key_prefix.strip():
+            raise ValueError("key_prefix cannot be empty")
+
+        self.client = client or redis.Redis(
             host=host,
             port=port,
             db=db,
@@ -50,3 +54,10 @@ class RedisStorage:
 
     def ping(self) -> bool:
         return bool(self.client.ping())
+
+    def refresh_ttl(self, session_id: str) -> bool:
+        if self.ttl is None:
+            return False
+
+        key = self._make_key(session_id)
+        return bool(self.client.expire(key, self.ttl))
